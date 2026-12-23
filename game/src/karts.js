@@ -1,4 +1,4 @@
-// The eight racers: names, colours, grid slots and the AI drivers.
+// The twelve racers: names, colours, grid slots and the AI drivers.
 
 export const RACERS = [
   { name: 'YOU',   body: '#ff4757', trim: '#ffd32a', helmet: '#ffffff', skill: 1.00 },
@@ -9,6 +9,10 @@ export const RACERS = [
   { name: 'MISO',  body: '#ff6b81', trim: '#ffffff', helmet: '#3742fa', skill: 0.955 },
   { name: 'ORBIT', body: '#7d5fff', trim: '#fffa65', helmet: '#ffffff', skill: 0.99 },
   { name: 'FERN',  body: '#20bf6b', trim: '#fed330', helmet: '#eb3b5a', skill: 0.935 },
+  { name: 'MOCHI', body: '#f8a5c2', trim: '#ffffff', helmet: '#786fa6', skill: 0.950 },
+  { name: 'PIXEL', body: '#00d2d3', trim: '#341f97', helmet: '#f368e0', skill: 0.980 },
+  { name: 'WILLOW', body: '#8395a7', trim: '#feca57', helmet: '#1dd1a1', skill: 0.940 },
+  { name: 'VESPER', body: '#5f27cd', trim: '#ff9f43', helmet: '#c8d6e5', skill: 0.970 },
 ];
 
 export const MAX_SPEED = 11800;      // world units per second
@@ -32,14 +36,17 @@ export function makeKart(def, slot, trackLength) {
   };
 }
 
-// Grid order is shuffled for the AI; the player starts at the back of the
-// front row battle — slot 4, mid-pack, so the first corner is a fight.
+// Grid order is shuffled for the AI; the player starts slot 5 of 12,
+// mid-pack, so the first corner is a twelve-kart fight.
 export function makeGrid(trackLength) {
   const ai = RACERS.slice(1).map((d, i) => ({ d, k: Math.random() + i * 0.01 }))
     .sort((a, b) => a.k - b.k).map((o) => o.d);
-  const order = [ai[0], ai[1], ai[2], ai[3], RACERS[0], ai[4], ai[5], ai[6]];
+  const order = [...ai.slice(0, 5), RACERS[0], ...ai.slice(5)];
   return order.map((def, slot) => makeKart(def, slot, trackLength));
 }
+
+// Comet Cup points by finishing place, twelve places deep.
+export const CUP_POINTS = [15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 
 export function rankKarts(karts) {
   const sorted = [...karts].sort((a, b) => {

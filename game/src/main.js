@@ -3,7 +3,7 @@
 // karts.js, items in items.js and the synth in audio.js.
 
 import { TRACKS, buildTrack, trackPickups, findSegment, wrapZ, clamp, SEG_LEN } from './track.js';
-import { MAX_SPEED, TOTAL_LAPS, makeGrid, rankKarts, driveAI, advance, tickTimers } from './karts.js';
+import { MAX_SPEED, TOTAL_LAPS, CUP_POINTS, makeGrid, rankKarts, driveAI, advance, tickTimers } from './karts.js';
 import { rollItem, useItem, hitKart, tickProjectiles } from './items.js';
 import { ensureAudio, engineSound, setMuted, isMuted, sfx } from './audio.js';
 import { drawScene, drawHUD, drawCountdown, drawMenu, drawResults, drawPaused } from './render.js';
@@ -51,7 +51,9 @@ const st = {
   prevMode: 'race',
   finishTimer: 0,
   revTime: 0,
-  lastPlace: 8,
+  lastPlace: 12,
+  menuMode: 'single',     // single | cup
+  cup: null,              // { round, tracks:[4 indices], points:{name:pts}, scored:bool }
 };
 
 const world = {
@@ -105,7 +107,10 @@ window.addEventListener('keydown', (e) => {
   if (st.mode === 'menu') {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') { st.menuTrack = (st.menuTrack + TRACKS.length - 1) % TRACKS.length; setupRace(st.menuTrack); sfx.click(); }
     if (e.code === 'ArrowRight' || e.code === 'KeyD') { st.menuTrack = (st.menuTrack + 1) % TRACKS.length; setupRace(st.menuTrack); sfx.click(); }
-    if (e.code === 'Enter' || e.code === 'Space') startCountdown();
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'KeyW' || e.code === 'KeyS' || e.code === 'Tab') {
+      st.menuMode = st.menuMode === 'cup' ? 'single' : 'cup'; sfx.click();
+    }
+    if (e.code === 'Enter' || e.code === 'Space') { if (st.menuMode === 'cup') startCup(); else { st.cup = null; startCountdown(); } }
   } else if (st.mode === 'race' || st.mode === 'countdown') {
     if (e.code === 'Space' || e.code === 'KeyE') fireItem();
     if (e.code === 'KeyP' || e.code === 'Escape') { st.prevMode = st.mode; st.mode = 'paused'; }
@@ -114,8 +119,8 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' || e.code === 'Escape') st.mode = st.prevMode;
     if (e.code === 'KeyR') startCountdown();
   } else if (st.mode === 'finished') {
-    if (e.code === 'Enter' || e.code === 'Space') startCountdown();
-    if (e.code === 'Escape') { st.mode = 'menu'; setupRace(st.menuTrack); }
+    if (e.code === 'Enter' || e.code === 'Space') advanceAfterFinish();
+    if (e.code === 'Escape') { st.cup = null; st.mode = 'menu'; setupRace(st.menuTrack); }
   }
   if (e.code === 'KeyM') setMuted(!isMuted());
 });
@@ -128,14 +133,20 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   ensureAudio();
   if (st.mode === 'menu') {
-    const card = e.clientX / window.innerWidth;
-    const picked = card < 0.5 ? 0 : 1;
-    if (picked !== st.menuTrack && e.clientY < window.innerHeight * 0.55) {
-      st.menuTrack = picked; setupRace(picked); sfx.click(); return;
+    const fx = e.clientX / window.innerWidth, fy = e.clientY / window.innerHeight;
+    if (fy > 0.245 && fy < 0.30) { // mode pills
+      st.menuMode = fx < 0.5 ? 'single' : 'cup'; sfx.click(); return;
     }
-    startCountdown();
+    if (fy >= 0.315 && fy < 0.66) { // 4x3 track card grid
+      const col = Math.min(3, Math.max(0, Math.floor((fx - 0.06) / 0.22)));
+      const row = Math.min(2, Math.max(0, Math.floor((fy - 0.315) / 0.115)));
+      const picked = row * 4 + col;
+      if (picked !== st.menuTrack) { st.menuTrack = picked; setupRace(picked); sfx.click(); }
+      return;
+    }
+    if (st.menuMode === 'cup') startCup(); else { st.cup = null; startCountdown(); }
   } else if (st.mode === 'race') fireItem();
-  else if (st.mode === 'finished') startCountdown();
+  else if (st.mode === 'finished') advanceAfterFinish();
 });
 
 function steerInput() {
@@ -160,7 +171,53 @@ function startCountdown() {
   st.mode = 'countdown';
   st.countdown = 3.4;
   st.lastCount = 4;
-  statusEl.textContent = `Race starting on ${st.track.def.name}. Three laps, eight karts.`;
+  const cupNote = st.cup ? ` Comet Cup round ${st.cup.round + 1} of 4.` : '';
+  statusEl.textContent = `Race starting on ${st.track.def.name}. Three laps, twelve karts.${cupNote}`;
+}
+
+// Comet Cup: four rounds across four different circuits, points by place
+// (15-12-10-8-7-6-5-4-3-2-1-0), standings carried between rounds.
+function startCup() {
+  const start = st.menuTrack;
+  st.cup = {
+    round: 0,
+    tracks: [0, 3, 6, 9].map((o) => (start + o) % TRACKS.length),
+    points: {},
+    scored: false,
+  };
+  st.menuTrack = st.cup.tracks[0];
+  startCountdown();
+}
+
+function scoreCupRound() {
+  if (!st.cup || st.cup.scored) return;
+  st.cup.scored = true;
+  st.standings.forEach((k, i) => {
+    st.cup.points[k.def.name] = (st.cup.points[k.def.name] || 0) + (CUP_POINTS[i] || 0);
+  });
+}
+
+function cupStandings() {
+  if (!st.cup) return [];
+  return st.karts.map((k) => ({ def: k.def, isPlayer: k.isPlayer, pts: st.cup.points[k.def.name] || 0 }))
+    .sort((a, b) => b.pts - a.pts);
+}
+st.cupStandings = cupStandings;
+window.__cometKart = st; // debug/testing handle
+
+function advanceAfterFinish() {
+  if (st.cup && st.cup.round < 3) {
+    st.cup.round += 1;
+    st.cup.scored = false;
+    st.menuTrack = st.cup.tracks[st.cup.round];
+    startCountdown();
+  } else if (st.cup) {
+    st.cup = null;
+    st.mode = 'menu';
+    setupRace(st.menuTrack);
+  } else {
+    startCountdown();
+  }
 }
 
 // ---------------------------------------------------------------- player
@@ -214,6 +271,8 @@ function drivePlayer(dt) {
     else { say(`LAP ${p.lap}`); sfx.lap(); }
   }
   if (p.finished && st.mode === 'race') {
+    st.standings = rankKarts(st.karts);
+    scoreCupRound();
     st.mode = 'finished';
     st.finishTimer = 0;
     sfx.finish();
@@ -388,9 +447,50 @@ function update(dt) {
 }
 
 // ---------------------------------------------------------------- shots
-// Deterministic scenes for the entry screenshots (?shot=grid|race|item|finish).
+// Deterministic scenes for the entry screenshots
+// (?shot=menu|grid|race|cup).
 function setupShot(name) {
-  setupRace(name === 'item' ? 1 : 0);
+  if (name === 'menu') {
+    setupRace(4);
+    st.menuTrack = 4;
+    st.menuMode = 'cup';
+    st.mode = 'menu';
+    st.showPlayer = false;
+    st.position = st.track.length * 0.2;
+    return;
+  }
+  if (name === 'cup') {
+    st.menuTrack = 10;
+    st.cup = {
+      round: 3,
+      tracks: [1, 4, 7, 10],
+      points: {},
+      scored: true,
+    };
+    setupRace(10);
+    st.mode = 'finished';
+    st.raceTime = 201.6;
+    const L = st.track.length;
+    const base = L * 0.06;
+    // Final-round order with the player winning the race and the cup.
+    const order = [...st.karts].sort((a, b) => (b.isPlayer - a.isPlayer));
+    order.forEach((k, i) => {
+      k.dist = 3 * L + base + (12 - i) * 2200;
+      k.z = wrapZ(st.track, base + (12 - i) * 2200);
+      k.x = (i % 3 - 1) * 0.4;
+      k.lap = 4; k.finished = i < 10;
+      k.finishTime = 194.8 + i * 2.4;
+      k.speed = MAX_SPEED * 0.6;
+      if (k.isPlayer) { k.bestLap = 61.4; k.coins = 13; }
+      // Three earlier rounds of points, then this round's haul.
+      st.cup.points[k.def.name] = (k.isPlayer ? 34 : 30 - i * 2) + (CUP_POINTS[i] || 0);
+    });
+    st.standings = rankKarts(st.karts);
+    syncCamera();
+    return;
+  }
+  setupRace(name === 'race' ? 11 : 0);
+  if (name === 'race') st.menuTrack = 11;
   const p = st.player;
   const L = st.track.length;
   if (name === 'grid') {
@@ -401,49 +501,23 @@ function setupShot(name) {
     st.mode = 'race';
     st.raceTime = 74.6;
     const base = L * 0.155;
-    const spots = [
-      { d: 3400, x: -0.35 }, { d: 2300, x: 0.42 }, { d: 1350, x: -0.12 },
-      { d: 620, x: 0.55 }, null, { d: -1300, x: -0.5 }, { d: -2700, x: 0.25 }, { d: -4200, x: -0.2 },
-    ];
-    st.karts.forEach((k, i) => {
-      const s = spots[i];
+    const gaps = [5200, 4100, 3100, 2200, 1400, 700, null, -900, -1900, -3000, -4200, -5500];
+    const lanes = [-0.35, 0.42, -0.12, 0.55, -0.5, 0.25, 0, -0.45, 0.5, -0.2, 0.3, -0.55];
+    let gi = 0;
+    st.karts.forEach((k) => {
       if (k.isPlayer) {
         k.dist = L + base; k.z = base; k.x = 0.12; k.lap = 2;
         k.speed = MAX_SPEED * 1.06; k.boost = 1.4; k.coins = 7; k.bestLap = 61.2;
-        k.item = name === 'item' ? 'triple' : 'bubble'; k.itemCount = name === 'item' ? 3 : 1;
-        if (name === 'item') k.shield = 6;
-      } else if (s) {
-        k.dist = L + base + s.d; k.z = wrapZ(st.track, base + s.d); k.x = s.x; k.lap = 2;
+        k.item = 'bubble'; k.itemCount = 1;
+      } else {
+        const d = gaps[gi] === null ? -900 : gaps[gi];
+        k.dist = L + base + d; k.z = wrapZ(st.track, base + d); k.x = lanes[gi]; k.lap = 2;
         k.speed = MAX_SPEED * 0.92;
+        gi++;
       }
     });
-    if (name === 'item') {
-      st.bubbles.push({ from: p, dist: p.dist + 4200, x: -0.1, speed: 0, life: 9 });
-      st.peels.push({ dist: p.dist + 2600, x: 0.62, owner: p, arm: 0 });
-      say('🫧 Homing Bubble away!');
-    } else {
-      say('🏁 LAP 2 — boost!');
-    }
+    say('🏁 LAP 2 — Aurora Summit!');
     st.messageT = 2;
-    st.standings = rankKarts(st.karts);
-  } else if (name === 'finish') {
-    st.mode = 'finished';
-    st.raceTime = 188.4;
-    const base = L * 0.06;
-    st.karts.forEach((k, i) => {
-      k.dist = 3 * L + base - i * 2400;
-      k.z = wrapZ(st.track, base - i * 2400);
-      k.x = (i % 3 - 1) * 0.4;
-      k.lap = 4; k.finished = i < 6;
-      k.finishTime = 181.2 + i * 2.7;
-      k.speed = MAX_SPEED * 0.6;
-      if (k.isPlayer) { k.finishTime = 183.9; k.bestLap = 59.8; k.coins = 11; }
-    });
-    // Player takes the win in the cover shot.
-    const p2 = st.player;
-    p2.dist = 3 * L + base + 3000; p2.z = wrapZ(st.track, base + 3000); p2.x = 0;
-    p2.finishTime = 181.2;
-    st.karts.forEach((k) => { if (!k.isPlayer && k.finishTime <= 181.2) k.finishTime = 184.6; });
     st.standings = rankKarts(st.karts);
   }
   syncCamera();

@@ -94,6 +94,44 @@ function drawSky(ctx, W, H, def, skyOffset, time) {
       for (let wy = 0; wy < 3; wy++) if ((i + wy) % 2) ctx.fillRect(bx + 5 + (wy % 2) * 11, H * 0.545 - bh + 6 + wy * 10, 5, 6);
     }
   }
+
+  // Weather: rain streaks, snowfall, or aurora curtains.
+  if (def.weather === 'rain') {
+    ctx.strokeStyle = 'rgba(200,225,245,0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 130; i++) {
+      const rx = ((i * 97.3 + time * 620) % (W + 80)) - 40;
+      const ry = ((i * 61.7 + time * 980) % H);
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 7, ry + 22);
+    }
+    ctx.stroke();
+  } else if (def.weather === 'snow') {
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 150; i++) {
+      const rx = ((i * 83.1 + Math.sin(time + i) * 24 + time * 36) % (W + 20)) - 10;
+      const ry = ((i * 47.9 + time * (52 + (i % 5) * 14)) % H);
+      ctx.beginPath(); ctx.arc(rx, ry, 1.6 + (i % 3), 0, TAU); ctx.fill();
+    }
+  } else if (def.weather === 'aurora') {
+    for (let band = 0; band < 3; band++) {
+      const g2 = ctx.createLinearGradient(0, H * 0.04, 0, H * 0.34);
+      const cols = ['rgba(46,230,168,', 'rgba(56,189,248,', 'rgba(167,139,250,'];
+      g2.addColorStop(0, cols[band] + '0)');
+      g2.addColorStop(0.45, cols[band] + '0.34)');
+      g2.addColorStop(1, cols[band] + '0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath();
+      ctx.moveTo(0, H * (0.10 + band * 0.05));
+      for (let x = 0; x <= W; x += 24) {
+        ctx.lineTo(x, H * (0.10 + band * 0.05) + Math.sin(x * 0.006 + time * 0.7 + band * 2.1) * H * 0.035);
+      }
+      for (let x = W; x >= 0; x -= 24) {
+        ctx.lineTo(x, H * (0.26 + band * 0.05) + Math.sin(x * 0.006 + time * 0.7 + band * 2.1) * H * 0.035);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+  }
 }
 
 function ridge(ctx, W, H, color, base, amp, offset, freq, phase) {
@@ -176,6 +214,61 @@ function drawNeonPost(ctx, x, y, s) {
   ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = s * 0.12;
   ctx.beginPath(); ctx.arc(x, y - s, s * 0.09, 0, TAU); ctx.fill();
   ctx.shadowBlur = 0;
+}
+
+
+function drawPine(ctx, x, y, s, night) {
+  ctx.fillStyle = '#5d4030';
+  ctx.fillRect(x - s * 0.035, y - s * 0.22, s * 0.07, s * 0.22);
+  ctx.fillStyle = night ? '#14532d' : '#1e7a46';
+  for (let i = 0; i < 3; i++) {
+    const w = s * (0.52 - i * 0.13), yy = y - s * (0.16 + i * 0.3);
+    poly(ctx, x - w / 2, yy, x + w / 2, yy, x, yy - s * 0.46, x, yy - s * 0.46, ctx.fillStyle);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath(); ctx.arc(x, y - s * 1.08, s * 0.05, 0, TAU); ctx.fill();
+}
+
+function drawCactus(ctx, x, y, s) {
+  ctx.strokeStyle = '#2e8a57';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = s * 0.13;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - s * 0.95); ctx.stroke();
+  ctx.lineWidth = s * 0.1;
+  ctx.beginPath(); ctx.moveTo(x, y - s * 0.55); ctx.lineTo(x - s * 0.3, y - s * 0.55); ctx.lineTo(x - s * 0.3, y - s * 0.82); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - s * 0.42); ctx.lineTo(x + s * 0.3, y - s * 0.42); ctx.lineTo(x + s * 0.3, y - s * 0.7); ctx.stroke();
+  ctx.fillStyle = '#ff6b81';
+  ctx.beginPath(); ctx.arc(x, y - s * 1.0, s * 0.07, 0, TAU); ctx.fill();
+}
+
+function drawSakura(ctx, x, y, s) {
+  ctx.strokeStyle = '#4a3428';
+  ctx.lineWidth = Math.max(1, s * 0.06);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + s * 0.05, y - s * 0.5, x, y - s * 0.78); ctx.stroke();
+  for (const [ox, oy, r] of [[0, -0.95, 0.34], [-0.3, -0.8, 0.26], [0.3, -0.82, 0.27], [0.05, -1.12, 0.24]]) {
+    ctx.fillStyle = 'rgba(248,165,194,0.92)';
+    ctx.beginPath(); ctx.arc(x + ox * s, y + oy * s, r * s, 0, TAU); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,214,232,0.9)';
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath(); ctx.arc(x + Math.sin(i * 2.4) * s * 0.4, y - s * (0.35 + i * 0.14), s * 0.035, 0, TAU); ctx.fill();
+  }
+}
+
+function drawRock(ctx, x, y, s, night) {
+  ctx.fillStyle = night ? '#3a2c30' : '#6e7a82';
+  poly(ctx, x - s * 0.42, y, x - s * 0.18, y - s * 0.62, x + s * 0.14, y - s * 0.8, x + s * 0.44, y, ctx.fillStyle);
+  ctx.fillStyle = night ? '#ff6b35' : 'rgba(255,255,255,0.35)';
+  poly(ctx, x - s * 0.05, y - s * 0.72, x + s * 0.14, y - s * 0.8, x + s * 0.2, y - s * 0.4, x + s * 0.02, y - s * 0.36, ctx.fillStyle);
+}
+
+function drawCrystal(ctx, x, y, s) {
+  for (const [ox, h, w] of [[0, 1.0, 0.2], [-0.26, 0.62, 0.15], [0.26, 0.74, 0.16]]) {
+    const g = ctx.createLinearGradient(x, y - s * h, x, y);
+    g.addColorStop(0, 'rgba(165,243,252,0.95)');
+    g.addColorStop(1, 'rgba(34,184,207,0.75)');
+    poly(ctx, x + ox * s - w * s, y, x + ox * s, y - s * h, x + ox * s + w * s, y, x + ox * s, y, g);
+  }
 }
 
 function drawSign(ctx, x, y, s, label, night) {
@@ -450,6 +543,11 @@ export function drawScene(ctx, W, H, st) {
         if (s < 2) continue;
         if (it.sp.kind === 'palm') drawPalm(ctx, sx, p1.y, s * 1.15, def.night);
         else if (it.sp.kind === 'neon') drawNeonPost(ctx, sx, p1.y, s * 1.05);
+        else if (it.sp.kind === 'pine') drawPine(ctx, sx, p1.y, s * 1.1, def.night);
+        else if (it.sp.kind === 'cactus') drawCactus(ctx, sx, p1.y, s * 1.0);
+        else if (it.sp.kind === 'sakura') drawSakura(ctx, sx, p1.y, s * 1.1);
+        else if (it.sp.kind === 'rock') drawRock(ctx, sx, p1.y, s * 0.95, def.night);
+        else if (it.sp.kind === 'crystal') drawCrystal(ctx, sx, p1.y, s * 1.0);
         else if (it.sp.kind === 'sign') drawSign(ctx, sx, p1.y, s * 0.62, it.sp.text, def.night);
         else if (it.sp.kind === 'billboard') drawBillboard(ctx, sx, p1.y, s * 0.95, it.sp.text, def.night);
         else if (it.sp.kind === 'cone') drawCone(ctx, sx, p1.y, s * 0.34);
@@ -550,16 +648,17 @@ export function drawHUD(ctx, W, H, st) {
   text(ctx, `LAP ${Math.min(p.lap, TOTAL_LAPS)}/${TOTAL_LAPS}`, 28 * u, 104 * u, 30 * u, '#ffd32a', 'left');
   text(ctx, `⏱ ${fmtTime(st.raceTime)}   BEST ${fmtTime(p.bestLap)}`, 28 * u, 138 * u, 21 * u, '#ffffff', 'left');
   text(ctx, `🪙 ${p.coins}`, 28 * u, 168 * u, 21 * u, '#ffe27a', 'left');
+  if (st.cup) text(ctx, `🏆 CUP ${st.cup.round + 1}/4 · ${st.cup.points[p.def.name] || 0} pts`, 96 * u, 168 * u, 19 * u, '#ffd32a', 'left');
 
   // Live standings, left edge.
   const rows = st.standings;
   ctx.fillStyle = 'rgba(10,14,34,0.45)';
-  roundRect(ctx, 18 * u, 196 * u, 168 * u, rows.length * 27 * u + 14 * u, 12 * u); ctx.fill();
+  roundRect(ctx, 18 * u, 192 * u, 176 * u, rows.length * 23 * u + 14 * u, 12 * u); ctx.fill();
   rows.forEach((k, i) => {
-    const y = 220 * u + i * 27 * u;
+    const y = 214 * u + i * 23 * u;
     ctx.fillStyle = k.def.body;
     ctx.beginPath(); ctx.arc(38 * u, y, 8 * u, 0, TAU); ctx.fill();
-    text(ctx, `${i + 1}. ${k.def.name}${k.finished ? ' 🏁' : ''}`, 54 * u, y, 19 * u,
+    text(ctx, `${i + 1}. ${k.def.name}${k.finished ? ' 🏁' : ''}`, 54 * u, y, 17 * u,
       k.isPlayer ? '#ffd32a' : '#ffffff', 'left', k.isPlayer ? 900 : 700);
   });
 
@@ -641,32 +740,56 @@ export function drawCountdown(ctx, W, H, n) {
 
 export function drawMenu(ctx, W, H, st) {
   const u = H / 720;
-  ctx.fillStyle = 'rgba(8,10,28,0.38)';
+  ctx.fillStyle = 'rgba(8,10,28,0.42)';
   ctx.fillRect(0, 0, W, H);
-  text(ctx, '☄️ COMET KART GP', W / 2, H * 0.16, 84 * u, '#ffffff');
-  text(ctx, 'Drift the bends. Grab the boxes. Cross first.', W / 2, H * 0.245, 27 * u, '#ffd32a');
+  text(ctx, '☄️ COMET KART GP', W / 2, H * 0.085, 72 * u, '#ffffff');
+  text(ctx, '12 TRACKS · 12 RACERS · 4-ROUND COMET CUP · 5 ITEMS · 3 LAPS', W / 2, H * 0.155, 27 * u, '#ffd32a');
+  text(ctx, 'Drift the bends. Grab the boxes. Cross first.', W / 2, H * 0.198, 22 * u, '#bae6fd');
 
-  st.tracks.forEach((t, i) => {
-    const cw = 400 * u, ch = 128 * u;
-    const cx = W / 2 + (i - (st.tracks.length - 1) / 2) * (cw + 36 * u) - cw / 2;
-    const cy = H * 0.34;
-    const sel = i === st.menuTrack;
-    ctx.fillStyle = sel ? 'rgba(255,211,42,0.92)' : 'rgba(10,14,34,0.72)';
-    roundRect(ctx, cx, cy, cw, ch, 18 * u); ctx.fill();
+  // Mode pills: single race or the four-round Comet Cup.
+  const modes = [['🏁 SINGLE RACE', 'single'], ['🏆 COMET CUP ×4', 'cup']];
+  modes.forEach(([label, id], i) => {
+    const pw = 330 * u, ph = 44 * u;
+    const px = W / 2 + (i - 0.5) * (pw + 24 * u) - pw / 2;
+    const py = H * 0.245;
+    const sel = st.menuMode === id;
+    ctx.fillStyle = sel ? 'rgba(255,211,42,0.95)' : 'rgba(10,14,34,0.72)';
+    roundRect(ctx, px, py, pw, ph, 22 * u); ctx.fill();
     ctx.strokeStyle = sel ? '#ffffff' : 'rgba(255,255,255,0.4)';
-    ctx.lineWidth = 3 * u; ctx.stroke();
-    text(ctx, `${t.night ? '🌙' : '🌅'} ${t.name}`, cx + cw / 2, cy + 38 * u, 36 * u, sel ? '#1c2340' : '#ffffff');
-    text(ctx, t.sub, cx + cw / 2, cy + 76 * u, 19 * u, sel ? '#3d4468' : 'rgba(255,255,255,0.85)');
-    text(ctx, '3 laps · 8 karts', cx + cw / 2, cy + 104 * u, 18 * u, sel ? '#3d4468' : 'rgba(255,255,255,0.7)');
+    ctx.lineWidth = 2.5 * u; ctx.stroke();
+    text(ctx, label, px + pw / 2, py + ph / 2 + 1 * u, 24 * u, sel ? '#1c2340' : '#ffffff');
+  });
+
+  // Twelve track cards, 4 x 3.
+  st.tracks.forEach((t, i) => {
+    const cw = W * 0.205, ch = H * 0.10;
+    const col = i % 4, row = Math.floor(i / 4);
+    const cx = W * 0.06 + col * W * 0.22;
+    const cy = H * 0.315 + row * H * 0.115;
+    const sel = i === st.menuTrack;
+    const g = ctx.createLinearGradient(cx, cy, cx, cy + ch);
+    g.addColorStop(0, t.sky[1]); g.addColorStop(1, t.sky[2]);
+    ctx.fillStyle = g;
+    roundRect(ctx, cx, cy, cw, ch, 14 * u); ctx.fill();
+    ctx.fillStyle = sel ? 'rgba(255,211,42,0.28)' : 'rgba(8,10,28,0.34)';
+    roundRect(ctx, cx, cy, cw, ch, 14 * u); ctx.fill();
+    ctx.strokeStyle = sel ? '#ffd32a' : 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = (sel ? 4 : 2) * u; ctx.stroke();
+    const icon = t.weather === 'snow' ? '❄️' : t.weather === 'rain' ? '🌧️' : t.weather === 'aurora' ? '🌌' : t.night ? '🌙' : '🌅';
+    text(ctx, `${icon} ${t.name}`, cx + cw / 2, cy + ch * 0.34, 25 * u, '#ffffff');
+    text(ctx, t.sub, cx + cw / 2, cy + ch * 0.68, 13 * u, 'rgba(255,255,255,0.92)');
+    if (sel) text(ctx, st.menuMode === 'cup' ? 'CUP STARTS HERE' : 'SELECTED', cx + cw / 2, cy + ch * 0.9, 14 * u, '#ffd32a');
   });
 
   const blink = 0.65 + 0.35 * Math.sin(st.time * 4);
   ctx.globalAlpha = blink;
-  text(ctx, 'Press ENTER or click to race', W / 2, H * 0.60, 36 * u, '#ffffff');
+  text(ctx, st.menuMode === 'cup' ? 'Press ENTER to start the Comet Cup' : 'Press ENTER or click to race',
+    W / 2, H * 0.705, 34 * u, '#ffffff');
   ctx.globalAlpha = 1;
-  text(ctx, '←→ / A D steer · ↑ accelerate · ↓ brake · SHIFT drift (release for mini-turbo)', W / 2, H * 0.68, 23 * u, '#ffffff');
-  text(ctx, 'SPACE use item · P pause · M mute · ←→ choose track', W / 2, H * 0.725, 23 * u, 'rgba(255,255,255,0.9)');
-  text(ctx, 'Item boxes 🫧🍓🍌 · boost pads · slipstream the kart ahead · coins = speed', W / 2, H * 0.775, 21 * u, '#bae6fd');
+  text(ctx, '←→ choose track · ↑↓ single / cup · ←→ / A D steer · ↑ accelerate · ↓ brake', W / 2, H * 0.775, 22 * u, '#ffffff');
+  text(ctx, 'SHIFT drift (release for mini-turbo) · SPACE use item · P pause · M mute', W / 2, H * 0.82, 22 * u, 'rgba(255,255,255,0.9)');
+  text(ctx, '12 karts: YOU · PIP · NOVA · BISCUIT · ZEPHYR · MISO · ORBIT · FERN · MOCHI · PIXEL · WILLOW · VESPER',
+    W / 2, H * 0.875, 19 * u, '#bae6fd');
 }
 
 export function drawResults(ctx, W, H, st) {
@@ -674,27 +797,41 @@ export function drawResults(ctx, W, H, st) {
   ctx.fillStyle = 'rgba(8,10,28,0.55)';
   ctx.fillRect(0, 0, W, H);
   const p = st.player;
-  const headline = p.place === 1 ? '🏆 YOU WIN!' : `🏁 ${ordinal(p.place)} PLACE`;
-  text(ctx, headline, W / 2, H * 0.14, 72 * u, p.place === 1 ? '#ffd32a' : '#ffffff');
-  text(ctx, `${st.track.def.name} · your time ${fmtTime(p.finishTime)} · best lap ${fmtTime(p.bestLap)} · 🪙 ${p.coins}`,
-    W / 2, H * 0.215, 25 * u, '#bae6fd');
+  const cup = st.cup;
+  const cupRows = cup ? st.cupStandings() : null;
+  const cupWinner = cupRows && cup.round === 3 ? cupRows[0] : null;
+  const headline = cupWinner
+    ? (cupWinner.isPlayer ? '🏆 COMET CUP CHAMPION!' : `🏆 ${cupWinner.def.name} WINS THE CUP`)
+    : (p.place === 1 ? '🏆 YOU WIN!' : `🏁 ${ordinal(p.place)} PLACE`);
+  text(ctx, headline, W / 2, H * 0.075, 58 * u, '#ffd32a');
+  const sub = cup
+    ? `Comet Cup round ${cup.round + 1}/4 · ${st.track.def.name} · your time ${fmtTime(p.finishTime)} · best lap ${fmtTime(p.bestLap)} · 🪙 ${p.coins}`
+    : `${st.track.def.name} · your time ${fmtTime(p.finishTime)} · best lap ${fmtTime(p.bestLap)} · 🪙 ${p.coins}`;
+  text(ctx, sub, W / 2, H * 0.14, 23 * u, '#bae6fd');
 
-  const pw = 560 * u, px = W / 2 - pw / 2, py = H * 0.27;
-  ctx.fillStyle = 'rgba(10,14,34,0.78)';
-  roundRect(ctx, px, py, pw, st.standings.length * 46 * u + 26 * u, 18 * u); ctx.fill();
-  st.standings.forEach((k, i) => {
-    const y = py + 36 * u + i * 46 * u;
-    if (k.isPlayer) {
+  const rows = cupRows || st.standings.map((k) => ({ def: k.def, isPlayer: k.isPlayer, kart: k }));
+  const pw = 600 * u, px = W / 2 - pw / 2, py = H * 0.175;
+  const rh = 40 * u;
+  ctx.fillStyle = 'rgba(10,14,34,0.8)';
+  roundRect(ctx, px, py, pw, rows.length * rh + 24 * u, 18 * u); ctx.fill();
+  if (cup) text(ctx, cup.round === 3 ? 'FINAL CUP STANDINGS' : 'CUP STANDINGS', W / 2, py + 20 * u, 19 * u, '#ffd32a');
+  rows.forEach((r, i) => {
+    const y = py + (cup ? 52 : 34) * u + i * rh;
+    if (r.isPlayer) {
       ctx.fillStyle = 'rgba(255,211,42,0.22)';
-      roundRect(ctx, px + 10 * u, y - 20 * u, pw - 20 * u, 40 * u, 10 * u); ctx.fill();
+      roundRect(ctx, px + 10 * u, y - 18 * u, pw - 20 * u, 36 * u, 10 * u); ctx.fill();
     }
-    ctx.fillStyle = k.def.body;
-    ctx.beginPath(); ctx.arc(px + 44 * u, y, 13 * u, 0, TAU); ctx.fill();
-    text(ctx, `${ordinal(i + 1)}`, px + 92 * u, y, 26 * u, '#ffffff', 'left');
-    text(ctx, k.def.name, px + 170 * u, y, 26 * u, k.isPlayer ? '#ffd32a' : '#ffffff', 'left');
-    text(ctx, k.finished ? fmtTime(k.finishTime) : 'racing…', px + pw - 36 * u, y, 24 * u, 'rgba(255,255,255,0.9)', 'right');
+    ctx.fillStyle = r.def.body;
+    ctx.beginPath(); ctx.arc(px + 44 * u, y, 12 * u, 0, TAU); ctx.fill();
+    text(ctx, `${ordinal(i + 1)}`, px + 92 * u, y, 24 * u, '#ffffff', 'left');
+    text(ctx, r.def.name, px + 176 * u, y, 24 * u, r.isPlayer ? '#ffd32a' : '#ffffff', 'left');
+    const right = cup ? `${r.pts} pts` : (r.kart.finished ? fmtTime(r.kart.finishTime) : 'racing…');
+    text(ctx, right, px + pw - 36 * u, y, 23 * u, 'rgba(255,255,255,0.92)', 'right');
   });
-  text(ctx, 'ENTER race again · ESC menu', W / 2, H * 0.90, 27 * u, '#ffffff');
+  const prompt = cup
+    ? (cup.round < 3 ? `ENTER next round: ${st.tracks[cup.tracks[cup.round + 1]].name} · ESC menu` : 'ENTER back to menu')
+    : 'ENTER race again · ESC menu';
+  text(ctx, prompt, W / 2, H * 0.945, 26 * u, '#ffffff');
 }
 
 export function drawPaused(ctx, W, H) {

@@ -1,9 +1,13 @@
-// Comet Kart GP entrypoint (Node 22, standard library only). The game itself is the static
+// Comet Kart GP entrypoint (Node 22, standard library only): a pseudo-3D kart racer with
+// 12 circuits (day, dusk, night, rain, snow and aurora), 12 named racers on every grid, a
+// 4-round Comet Cup championship with points standings, 5 comeback-weighted items,
+// drift mini-turbos and slipstream boosts over 3 laps. The game itself is the static
 // site under game/ — index.html plus ES modules in game/src/, no library and no network
 // request — and this program hands it in: it copies game/ and screenshots/ from beside this
 // file to /output and writes /output/dossier.json, the summary the judge reads, using the
 // vendored make.fun library in vendor/makefun-game.ts. The four screenshots in screenshots/
-// (grid, race, item, finish; the first is the cover) are real renders of the game in Chrome.
+// (12-track menu, 12-kart grid, aurora race, cup standings; the first is the cover) are
+// real renders of the game in Chrome.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
